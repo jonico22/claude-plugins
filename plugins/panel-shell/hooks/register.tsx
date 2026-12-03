@@ -1212,8 +1212,15 @@ const STATUS_LIMIT_NAMES: Record<string, string> = {
   spend_limit: 'spend',
 }
 
+/** Barra de texto plano: `▰` lleno y `▱` vacío, `cells` celdas. */
+function bar(percent: number, cells: number): string {
+  const full = Math.min(cells, Math.max(0, Math.round((percent / 100) * cells)))
+
+  return '▰'.repeat(full) + '▱'.repeat(cells - full)
+}
+
 /**
- * Línea de estado bajo el prompt (dos líneas) cuando el panel no se dibuja:
+ * Línea de estado bajo el prompt (una sola línea) cuando el panel no se dibuja:
  * contexto y caché, y los límites. Con el panel a la vista se limpia.
  */
 async function updateStatusLine(
@@ -1232,30 +1239,38 @@ async function updateStatusLine(
         const cachedAt = (await read($, cache)).at
         const cacheMs = await cacheDuration($, chosen)
         const cacheLeft = cachedAt === null ? null : cacheMs - (Math.max(at, cachedAt) - cachedAt)
-        const cacheText =
-          cacheLeft === null ? '—' : cacheLeft <= 0 ? 'cold' : countdown(cacheLeft)
-        const ctx =
+        const ctxPercent =
           now.tokens === undefined
-            ? 'ctx —'
-            : `ctx ${Math.round(now.percent ?? (now.tokens / now.window) * 100)}% ` +
-              `${compact(now.tokens)}/${compact(now.window)} ` +
-              `(${compact(Math.max(0, now.window - now.tokens))} left)`
-        const lines = [`${ctx} · cache ${cacheText}`]
-        if (options.isLimitsOn && now.limits.length > 0) {
-          lines.push(
-            now.limits
-              .map(limit => {
-                const left = limit.resetsAt === undefined ? null : limit.resetsAt - at
-                const name = STATUS_LIMIT_NAMES[limit.kind] ?? limit.kind
+            ? 0
+            : Math.round(now.percent ?? (now.tokens / now.window) * 100)
+        const ctx =
+          `ctx ${bar(ctxPercent, 8)} ${ctxPercent}%` +
+          (now.tokens === undefined
+            ? ''
+            : ` · ${compact(Math.max(0, now.window - now.tokens))} left`)
+        const build = (limitCells: number) => {
+          const parts = [ctx]
+          if (cacheLeft !== null) {
+            parts.push(`cache ${cacheLeft <= 0 ? 'cold' : countdown(cacheLeft)}`)
+          }
+          if (options.isLimitsOn) {
+            for (const limit of now.limits) {
+              const left = limit.resetsAt === undefined ? null : limit.resetsAt - at
+              const name = STATUS_LIMIT_NAMES[limit.kind] ?? limit.kind
+              const percent = Math.round(limit.percentUsed)
 
-                return `${name} ${Math.round(limit.percentUsed)}%${
-                  left === null || left <= 0 ? '' : ` ↻${countdown(left)}`
-                }`
-              })
-              .join(' · '),
-          )
+              parts.push(
+                `${name} ${bar(percent, limitCells)} ${percent}%${
+                  left === null || left <= 0 ? '' : ` (${countdown(left)})`
+                }`,
+              )
+            }
+          }
+
+          return parts.join(' · ')
         }
-        text = lines.join('\n')
+        text = build(8)
+        if (text.length > 75) text = build(5)
       }
     }
   }

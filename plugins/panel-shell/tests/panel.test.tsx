@@ -2948,11 +2948,11 @@ const compactStatusEngine = (on: On, isPlaced: boolean) => {
   return statuses
 }
 
-test('con el panel sin dibujar, la línea de estado lleva dos líneas', async ($, on) => {
+test('con el panel sin dibujar, la línea de estado es una sola línea corta', async ($, on) => {
   const statuses = compactStatusEngine(on, false)
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-  expect(statuses.at(-1)).toBe('ctx 73% 199k/272k (73k left) · cache —\n5h 42% ↻2:00:00'.replace('2:00:00', '2h 00m'))
+  expect(statuses.at(-1)).toBe('ctx ▰▰▰▰▰▰▱▱ 73% · 73k left · 5h ▰▰▰▱▱▱▱▱ 42% (2h 00m)')
 })
 
 test('con el panel dibujado, la línea de estado se limpia', async ($, on) => {
